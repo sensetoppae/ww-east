@@ -1130,8 +1130,9 @@
       budget(d) {
         const rows = d.rows || [], st = d.by_status || [], bk = d.buckets || {}, tot = d.totals || {}, ot = d.open_totals || {};
         const bItem = (label, rec, color) => ({ label, value: (rec && rec.n) || 0, sub: rec && rec.n ? fmtN(rec.km) + " km" : "", color });
-        kpis((d.metrics || []).map((m) => ({ label: m.label, value: m.value, tone: m.tone })).concat([
-          { label: "ครบใน 7 วัน", value: d.due_7_count || 0, tone: d.due_7_count ? "watch" : "" },
+        kpis((d.metrics || []).map((m) => ({ label: m.label, value: m.value, tone: m.tone })).concat(
+          (d.metrics || []).some((m) => m.label === "0–7 วัน") ? [] : [{ label: "0–7 วัน", value: d.due_7_count || 0, tone: d.due_7_count ? "watch" : "" }],
+          [
           { label: "เสร็จ / ยกเลิก / รอเล่ม Pat", value: (d.done_count || 0) + " / " + (d.cancel_count || 0) + " / " + (d.pat_count || 0) },
           { label: "งานเปิด · สาย (km)", value: (d.open_count || 0) + " · " + fmtN(ot.km) },
           { label: "Service / OFC งานเปิด (บ.)", value: fmtB(ot.service) + " · " + fmtB(ot.ofc) },
@@ -1151,9 +1152,9 @@
         const all = base.filter((r) => r.bucket !== "cancel" && !/ยกเลิก/.test(r.status || "")).map((r) => Object.assign({}, r, { grp: GRP[r.bucket] || r.bucket || "", ord: ORDER[r.bucket] != null ? ORDER[r.bucket] : 9 }))
           .sort((a, b) => a.ord - b.ord || (b.days_over || 0) - (a.days_over || 0) || (a.days_until || 0) - (b.days_until || 0) || (a.row_num || 0) - (b.row_num || 0));
         table({ title: "งาน Budget PE ทั้งหมด " + all.length + " งาน (เปิด " + (d.open_count || 0) + " · เลยกำหนด " + (d.overdue_count || 0) + ")", rows: all,
-          filters: [{ k: "grp", label: "กำหนด" }, { k: "status", label: "สถานะ" }, { k: "province", label: "จังหวัด" }],
+          filters: [{ k: "grp", label: "กำหนด" }, { k: "vender", label: "Vender" }, { k: "status", label: "สถานะ" }, { k: "province", label: "จังหวัด" }],
           cols: [{ k: "grp", label: "กำหนด", render: (r) => `<span class="chip ${TONE[r.bucket] || ""}">${esc(r.grp)}</span>`, sortv: (r) => r.ord },
-            { k: "no", label: "No." }, { k: "ugrl", label: "UGRL" }, { k: "province", label: "จังหวัด" }, { k: "project", label: "โครงการ" }, { k: "status", label: "สถานะ" }, { k: "owner", label: "ผู้รับผิดชอบ" },
+            { k: "no", label: "No." }, { k: "ugrl", label: "UGRL" }, { k: "province", label: "จังหวัด" }, { k: "project", label: "โครงการ" }, { k: "vender", label: "Vender" }, { k: "status", label: "สถานะ" }, { k: "owner", label: "ผู้รับผิดชอบ" },
             { k: "km", label: "km", num: true, render: (r) => fmtN(r.km) }, { k: "service", label: "Service", num: true, render: (r) => fmtB(r.service) }, { k: "ofc", label: "OFC", num: true, render: (r) => fmtB(r.ofc) },
             { k: "target", label: "Target", num: true }, { k: "days_over", label: "เลย", num: true, render: (r) => r.days_over ? daysChip(r.days_over) : "" }] });
       },
