@@ -370,6 +370,19 @@
     .note-detail h3 { margin: 0 0 6px; font-size: 13px; color: #c9b6ff; font-weight: 500; }
     .note-detail pre { margin: 0; white-space: pre-wrap; font: inherit; font-size: 13.5px; line-height: 1.65; }
     .note-detail .who { margin-top: 8px; font-size: 12px; color: var(--mute); }
+    .note-imgs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    .note-img { max-width: 100%; max-height: 220px; border-radius: 10px; border: 1px solid rgba(170,160,255,.26); cursor: zoom-in; object-fit: contain; background: rgba(0,0,0,.25); }
+    .af-imgbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
+    .af-imgbtn { height: 32px; padding: 0 11px; border-radius: 9px; border: 1px solid rgba(170,160,255,.32); background: rgba(255,255,255,.06); color: #eceaff; font: inherit; font-size: 12.5px; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; }
+    .af-imgbtn:hover { background: rgba(170,160,255,.14); }
+    .af-thumbs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+    .af-thumb { position: relative; width: 76px; height: 76px; border-radius: 9px; overflow: hidden; border: 1px solid rgba(170,160,255,.32); background: rgba(0,0,0,.3); }
+    .af-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .af-thumb button { position: absolute; top: 3px; right: 3px; width: 20px; height: 20px; border-radius: 50%; border: 0; background: rgba(10,8,28,.82); color: #fff; font-size: 13px; line-height: 1; cursor: pointer; display: grid; place-items: center; }
+    .img-pop { position: fixed; inset: 0; z-index: 60; background: rgba(4,3,16,.88); backdrop-filter: blur(4px); display: grid; place-items: center; padding: 20px; }
+    .img-pop[hidden] { display: none; }
+    .img-pop img { max-width: min(94vw, 1100px); max-height: 88vh; border-radius: 12px; box-shadow: 0 20px 60px rgba(0,0,0,.7); }
+    .img-pop .ip-x { position: fixed; top: 14px; right: 16px; width: 38px; height: 38px; border-radius: 50%; border: 1px solid rgba(255,255,255,.24); background: rgba(20,18,48,.85); color: #fff; font-size: 18px; cursor: pointer; }
     /* ---------- ฟอร์มเพิ่มข้อมูลลงชีต (บันทึกประชุม / นัดหมาย / Block FTTx) ---------- */
     .af-add { width: 100%; height: 42px; margin: 2px 0 10px; border-radius: 12px; border: 1px dashed color-mix(in srgb, var(--c) 70%, transparent); cursor: pointer;
       background: color-mix(in srgb, var(--c) 14%, transparent); color: #f3efff; font: inherit; font-size: 14px; font-weight: 600; }
@@ -1123,6 +1136,7 @@
 
   <div class="backdrop" id="backdrop" hidden></div>
   <div class="dash-pop" id="dashPop" role="dialog" aria-modal="true" aria-label="Dashboard" hidden><div class="dp-load" id="dpLoad">กำลังเปิด Dashboard…</div><button type="button" class="dp-x" id="dpX" aria-label="ปิด Dashboard">✕</button></div>
+  <div class="img-pop" id="imgPop" hidden role="dialog" aria-modal="true" aria-label="ดูรูปภาพ"><img id="imgPopEl" alt=""><button type="button" class="ip-x" id="imgPopX" aria-label="ปิดรูปภาพ">✕</button></div>
   <aside class="panel" id="panel" role="dialog" aria-modal="true" aria-labelledby="panelTitle" hidden>
     <div class="sheet-grab" id="sheetGrab" aria-hidden="true"><i></i></div>
     <div class="panel-head">
@@ -2235,10 +2249,32 @@
         ] }
     };
     function makeAddForms(o) {
-      const st = { open: null, vals: {}, err: "", saving: false, saved: null, meta: {}, who: null };
+      const st = { open: null, vals: {}, images: [], err: "", saving: false, saved: null, meta: {}, who: null };
       const ymdOf = (d) => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
       const today = () => ymdOf(new Date());
       const ph = (s) => esc(s || "").replace(/\n/g, "&#10;");
+      function compressImg(file) {
+        return new Promise((res, rej) => {
+          const url = URL.createObjectURL(file);
+          const img = new Image();
+          img.onload = () => {
+            URL.revokeObjectURL(url);
+            let maxW = 820, q = 0.74, out = "";
+            for (let t = 0; t < 5; t++) {
+              const sc = Math.min(1, maxW / Math.max(img.width || 1, img.height || 1));
+              const w = Math.max(1, Math.round(img.width * sc)), h = Math.max(1, Math.round(img.height * sc));
+              const cv = document.createElement("canvas"); cv.width = w; cv.height = h;
+              const ctx = cv.getContext("2d"); ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, w, h); ctx.drawImage(img, 0, 0, w, h);
+              out = cv.toDataURL("image/jpeg", q);
+              if (out.length <= 45000) return res(out);
+              maxW = Math.round(maxW * 0.78); q = Math.max(0.42, q - 0.08);
+            }
+            if (out.length <= 48000) res(out); else rej(new Error("รูปภาพใหญ่เกินขีดจำกัด (48 KB)"));
+          };
+          img.onerror = () => { URL.revokeObjectURL(url); rej(new Error("อ่านรูปภาพไม่สำเร็จ")); };
+          img.src = url;
+        });
+      }
       function callServer(fn, url, payload) {
         if (IS_REMOTE) return gas(fn, payload);
         return fetch(url, payload == null ? { cache: "no-store" } : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) })
@@ -2249,8 +2285,14 @@
         let type = f.type || "text";
         if (id === "fttx" && f.k === "data" && st.meta.fttx && st.meta.fttx.a_is_date === false) type = "text";
         let ctl;
-        if (type === "textarea") ctl = `<textarea name="${f.k}" rows="6" placeholder="${ph(f.ph)}">${esc(v)}</textarea>`;
-        else if (type === "select") {
+        if (type === "textarea") {
+          ctl = `<textarea name="${f.k}" rows="6" placeholder="${ph(f.ph)}">${esc(v)}</textarea>`;
+          if (id === "notes" && f.k === "detail") {
+            const thumbs = (st.images || []).map((src, idx) => `<div class="af-thumb"><img src="${src}" alt="แนบรูป ${idx + 1}"><button type="button" data-af-rmimg="${idx}" aria-label="ลบรูป">×</button></div>`).join("");
+            ctl += `<div class="af-imgbar"><input type="file" accept="image/*" multiple hidden data-af-file><button type="button" class="af-imgbtn" data-af-pick>📷 แนบรูปภาพ (${(st.images || []).length}/3)</button><span class="af-hint">หรือกด Ctrl+V วางรูปในช่องรายละเอียดได้เลย</span></div>` +
+              (thumbs ? `<div class="af-thumbs">${thumbs}</div>` : "");
+          }
+        } else if (type === "select") {
           const m = st.meta[id], opts = (m && m.statuses) || [];
           const list = opts.map((x) => x.value);
           if (v && list.indexOf(v) < 0) list.unshift(v);
@@ -2270,7 +2312,7 @@
       }
       function readForm(form) { if (!form) return; Array.prototype.forEach.call(form.elements, (el) => { if (el.name) st.vals[el.name] = el.value; }); }
       function open(id) {
-        const cfg = ADD_FORMS[id]; st.open = id; st.err = ""; st.saving = false; st.saved = null; st.vals = {};
+        const cfg = ADD_FORMS[id]; st.open = id; st.err = ""; st.saving = false; st.saved = null; st.vals = {}; st.images = [];
         cfg.fields.forEach((f) => { st.vals[f.k] = f.def === "today" ? today() : f.def === "who" ? (st.who || "") : ""; });
         if (id === "fttx" && st.meta.fttx) st.vals.status = st.meta.fttx.default_status || "";
         o.rerender(id);
@@ -2296,24 +2338,54 @@
           if (f.type === "date" && v && !/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(v) && !(id === "fttx" && f.k === "data")) { st.err = f.label + " ไม่ถูกต้อง"; form.querySelector(".af-err").textContent = st.err; return; }
         }
         const payload = {}; cfg.fields.forEach((f) => { payload[f.k] = String(st.vals[f.k] || "").trim(); });
-        if (id === "notes") payload.detail = String(st.vals.detail || "");
+        if (id === "notes") { payload.detail = String(st.vals.detail || ""); if (st.images && st.images.length) payload.images = st.images.slice(0, 3); }
         st.err = ""; st.saving = true; o.rerender(id);
         try {
           const j = IS_EMBED ? await new Promise((r) => setTimeout(() => r(o.embedSave(id, payload)), 700)) : await callServer(cfg.fn, cfg.url, payload);
           if (!j || j.ok === false) throw new Error((j && j.error) || "ผิดพลาด");
-          st.open = null; st.saving = false; st.saved = { id: id, title: payload[cfg.titleKey], row: j.row, url: j.url || "" };
+          st.open = null; st.saving = false; st.images = []; st.saved = { id: id, title: payload[cfg.titleKey], row: j.row, url: j.url || "" };
           await o.onSaved(id, j, cfg);
         } catch (e) {
           st.saving = false; st.err = "บันทึกไม่สำเร็จ: " + (e && e.message ? e.message : e);
           o.rerender(id); o.toast("⚠️ " + st.err, true);
         }
       }
+      async function addImageFiles(id, form, files) {
+        readForm(form);
+        for (const f of Array.from(files || [])) {
+          if (!f || !/^image\//i.test(f.type || "")) continue;
+          if (st.images.length >= 3) { o.toast("⚠️ แนบได้สูงสุด 3 รูปต่อบันทึก", true); break; }
+          try { st.images.push(await compressImg(f)); }
+          catch (err) { o.toast("⚠️ " + (err && err.message ? err.message : err), true); }
+        }
+        o.rerender(id);
+      }
       function bind(root, id) {
         const ob = root.querySelector('[data-af-open="' + id + '"]'); if (ob) ob.addEventListener("click", () => open(id));
         const form = root.querySelector('[data-af-form="' + id + '"]'); if (!form) return;
         form.addEventListener("input", () => readForm(form)); form.addEventListener("change", () => readForm(form));
-        form.querySelector("[data-af-cancel]").addEventListener("click", () => { st.open = null; st.err = ""; o.rerender(id); });
+        form.querySelector("[data-af-cancel]").addEventListener("click", () => { st.open = null; st.err = ""; st.images = []; o.rerender(id); });
         form.addEventListener("submit", (e) => { e.preventDefault(); save(id, form); });
+        const pick = form.querySelector("[data-af-pick]"), fileIn = form.querySelector("[data-af-file]");
+        if (pick && fileIn) {
+          pick.addEventListener("click", () => fileIn.click());
+          fileIn.addEventListener("change", (e) => { if (e.target.files && e.target.files.length) addImageFiles(id, form, e.target.files); });
+        }
+        form.querySelectorAll("[data-af-rmimg]").forEach((btn) => btn.addEventListener("click", () => {
+          readForm(form);
+          st.images.splice(Number(btn.dataset.afRmimg), 1);
+          o.rerender(id);
+        }));
+        const det = form.querySelector('textarea[name="detail"]');
+        if (det && id === "notes") {
+          det.addEventListener("paste", (e) => {
+            const items = e.clipboardData && e.clipboardData.items;
+            if (!items) return;
+            const imgs = [];
+            for (const it of items) if (it.kind === "file" && /^image\//i.test(it.type)) imgs.push(it.getAsFile());
+            if (imgs.length) { e.preventDefault(); addImageFiles(id, form, imgs); }
+          });
+        }
       }
       return { html, bind, open, st, has: (id) => !!ADD_FORMS[id], today };
     }
@@ -2321,7 +2393,7 @@
     function embedAddSave(id, v, d) {
       d = d || {}; const pl = JSON.parse(JSON.stringify(d)); const row = 100 + Math.floor(Math.random() * 50);
       const ymdDisp = (y) => y ? y.slice(8, 10) + "/" + y.slice(5, 7) + "/" + y.slice(0, 4) : "";
-      if (id === "notes") { pl.notes = [{ row_num: row, date: ymdDisp(v.date), ymd: v.date, title: v.title, detail: v.detail, who: v.who, chat: "Dashboard" }].concat(pl.notes || []); pl.count = pl.notes.length; pl.missing = false; pl.message = ""; if (pl.metrics && pl.metrics[0]) pl.metrics[0].value = String(pl.count); }
+      if (id === "notes") { pl.notes = [{ row_num: row, date: ymdDisp(v.date), ymd: v.date, title: v.title, detail: v.detail, who: v.who, chat: "Dashboard", images: v.images || [] }].concat(pl.notes || []); pl.count = pl.notes.length; pl.missing = false; pl.message = ""; if (pl.metrics && pl.metrics[0]) pl.metrics[0].value = String(pl.count); }
       if (id === "meetings") { pl.upcoming = (pl.upcoming || []).concat([{ row_num: row, date: ymdDisp(v.date), ymd: v.date, time: v.time ? v.time.replace(/^0/, "") + " น." : "", title: v.title, place: [v.place, v.province].filter(Boolean).join(" "), days: 0, countdown: "ใหม่", tone: "ok" }]).sort((a, b) => (a.ymd < b.ymd ? -1 : a.ymd > b.ymd ? 1 : 0)); pl.count = pl.upcoming.length; pl.count_label = "นัดถัดไป " + pl.count; }
       if (id === "fttx") { pl.open_total = (pl.open_total || 0) + 1; (pl.metrics || []).forEach((m) => { if (m.label === "เปิดอยู่") m.value = String(pl.open_total); }); }
       if (id === "planwork") {
@@ -2954,7 +3026,8 @@
         const sel = state.noteIndex == null || state.noteIndex < 0 ? -1 : Math.min(state.noteIndex, ns.length - 1);
         const detail = (n, i) => {
           const who = [n.who ? "ผู้บันทึก " + n.who : "", n.chat ? n.chat : ""].filter(Boolean).join(" · ");
-          return `<div class="note-acc${i === sel ? " open" : ""}" id="noteAcc${i}" role="region" aria-label="รายละเอียด ${esc(n.title)}"><div class="note-acc-in"><article class="note-detail"><h3>รายละเอียดจากการประชุม</h3><pre>${esc(n.detail)}</pre>${who ? `<div class="who">${esc(who)}</div>` : ""}</article></div></div>`;
+          const imgs = (n.images && n.images.length) ? `<div class="note-imgs">${n.images.map((src, idx) => `<img class="note-img" src="${src}" alt="รูปประกอบ ${idx + 1}" data-zoom-img>`).join("")}</div>` : "";
+          return `<div class="note-acc${i === sel ? " open" : ""}" id="noteAcc${i}" role="region" aria-label="รายละเอียด ${esc(n.title)}"><div class="note-acc-in"><article class="note-detail"><h3>รายละเอียดจากการประชุม</h3><pre>${esc(n.detail)}</pre>${imgs}${who ? `<div class="who">${esc(who)}</div>` : ""}</article></div></div>`;
         };
         b.innerHTML = AF.html("notes") + `<div class="group-title">บันทึกล่าสุด — กดเพื่ออ่านรายละเอียด</div>` +
           ns.slice(0, 12).map((it, i) => `<button type="button" class="note-item" data-note="${i}" aria-expanded="${i === sel}" aria-controls="noteAcc${i}" aria-pressed="${i === sel}"><span class="d">${esc(it.date)}</span><span class="t">${esc(it.title)}</span><span class="chev" aria-hidden="true">›</span></button>` + detail(it, i)).join("");
@@ -2968,6 +3041,9 @@
           const acc = $("noteAcc" + i); acc.classList.add("open");
           setTimeout(() => { const r = acc.getBoundingClientRect(), vb = (b.closest(".panel-body, .panel") || b).getBoundingClientRect();
             if (r.bottom > vb.bottom || btn.getBoundingClientRect().top < vb.top) btn.scrollIntoView({ block: "start", behavior: state.reduced ? "auto" : "smooth" }); }, 280);
+        }));
+        b.querySelectorAll("[data-zoom-img]").forEach((img) => img.addEventListener("click", () => {
+          $("imgPopEl").src = img.src; $("imgPop").hidden = false;
         }));
         AF.bind(b, "notes");
       },
@@ -3552,6 +3628,8 @@
       e.preventDefault(); openDashPop(id);
     });
     $("dpX").addEventListener("click", closeDashPop);
+    $("imgPopX").addEventListener("click", () => { $("imgPop").hidden = true; $("imgPopEl").src = ""; });
+    $("imgPop").addEventListener("click", (e) => { if (e.target === $("imgPop")) { $("imgPop").hidden = true; $("imgPopEl").src = ""; } });
 
     /* ---------- ดาวตก (Shooting stars): เฉลี่ย 2 ครั้งต่อ 5 นาที ---------- */
     (function meteors() {
