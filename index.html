@@ -520,6 +520,10 @@
       *, *::before, *::after { animation: none !important; transition: none !important; }
     }
     body.frozen .stage *, body.frozen .stage *::before, body.frozen .stage *::after, body.frozen .nebula { animation-play-state: paused !important; }
+    body.frozen .stage .link-flow,
+    body.frozen .stage .planet.refreshing .spin-ring,
+    body.frozen .stage .planet.refreshing .halo,
+    body.frozen .stage .card.refreshing .st i { animation-play-state: running !important; }
       /* ---------- เพิ่มดาว modal ---------- */
     .modal-wrap { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; padding: 16px; background: rgba(3, 2, 14, .55); backdrop-filter: blur(3px); }
     .modal-wrap[hidden] { display: none; }
