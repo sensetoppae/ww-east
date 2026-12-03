@@ -2941,9 +2941,12 @@
         const td = d.today_rows || [], ym = d.yesterday_rows || [], rec = d.recent_rows || [], allR = d.all_rows || [];
         const scope = (state.panelBucket && state.panelBucket.id === "safety" && state.panelBucket.key) || "all";
         const sfRow = (r, chip, col, tone) => `<div class="sf-row" style="--sf-c:${col}">` +
-          `<div class="tp"><b>${esc([r.work, r.ugrl].filter(Boolean).join(" · ") || ("แถว " + (r.row_num || "-")))}</b><span class="chip ${tone || ""}">${esc(chip)}</span></div>` +
-          `<div class="pj">${esc(r.project || r.summary || "-")}</div>` +
-          `<div class="sb">${esc([r.vendor, r.province, r.status].filter(Boolean).join(" · ") || ("แถว " + (r.row_num || "-")))}</div></div>`;
+          `<div class="tp"><b style="color:#ffe39b">🏢 ${esc(r.company || r.vendor || ("แถว " + (r.row_num || "-")))}</b><span class="chip ${tone || ""}">${esc(chip)}</span></div>` +
+          `<div style="display:flex;flex-wrap:wrap;gap:4px 12px;font-size:11.5px;margin-top:3px">` +
+            `<span style="color:var(--mute)">📝 ลง: <b style="color:#f3f1ff">${esc(r.reg_date || r.first_seen || "-")}</b></span>` +
+            `<span style="color:var(--mute)">📅 ทำงาน: <b style="color:#7dffc9">${esc(r.work_date || "-")}</b></span>` +
+          `</div>` +
+          `<div class="pj" style="font-size:12px;margin-top:4px;line-height:1.45;color:#e9e6ff;word-break:break-word">${esc(r.detail || r.project || r.summary || "-")}</div></div>`;
         let h = `<div class="sf-kpis">` +
           `<button type="button" class="sf-kpi${td.length ? " alert" : ""}${scope === "today" ? " on" : ""}" style="--sf-c:#ff5468" data-sfscope="today"><b>${td.length}</b><span>วันนี้</span></button>` +
           `<button type="button" class="sf-kpi ok${scope === "yest" ? " on" : ""}" style="--sf-c:#3ee6a8" data-sfscope="yest"><b>${ym.length}</b><span>เมื่อวาน</span></button>` +
