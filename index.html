@@ -1394,7 +1394,7 @@
     const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
     const params = new URLSearchParams(location.search);
     const state = { data: null, openId: params.get("panel"), noteIndex: Number(params.get("note") || 0), sig: "",
-      reduced: window.matchMedia("(prefers-reduced-motion: reduce)").matches, frozen: params.has("freeze"), hover: null,
+      reduced: window.matchMedia("(prefers-reduced-motion: reduce)").matches, frozen: !params.has("play"), hover: null,
       spin: 0, refreshing: new Set(), lkEdit: null, lkQuery: "", ctEdit: null, ctQuery: "", ctTab: "sheet", ctProv: "", ctForm: null, ctSaved: null, mq: {} };
     const mqCompact = window.matchMedia("(max-width: 860px)");
     state.compact = mqCompact.matches;
